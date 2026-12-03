@@ -650,7 +650,6 @@ export default function MekazMakeoverPage() {
                 <X className="w-5 h-5" />
               </button>
             </div>
-
              
             {bookingSuccessId ? (
               <div className="p-8 text-center space-y-4">
