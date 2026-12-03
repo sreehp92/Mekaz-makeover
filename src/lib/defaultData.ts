@@ -1,5 +1,12 @@
+/* ============================================================================
+   FILE: src/lib/defaultData.ts
+   PROJECT: Mega's Makeover — Luxury Salon and Bridal at Home
+   VERSION: v1.1.0 (Live Supabase Cloud Connected)
+   ============================================================================ */
+
 import { ServiceCategory, SalonService, StoreConfig } from '@/types/salon';
 
+/* === START: DEFAULT STORE CONFIGURATION === */
 export const DEFAULT_STORE_CONFIG: StoreConfig = {
   brandName: "Mega's Makeover",
   tagline: 'Luxury Salon and Bridal at Home',
@@ -19,10 +26,12 @@ export const DEFAULT_STORE_CONFIG: StoreConfig = {
   googleApiKey: '',
   appsScriptWebhookUrl: '',
   manualBlockedSlots: {},
-  supabaseUrl: '',
-  supabaseAnonKey: '',
+  supabaseUrl: 'https://jpkccwnwgmfqgzbnxlwq.supabase.co',
+  supabaseAnonKey: 'sb_publishable_XNmHnp2wfjyEW44Ky1UUKQ_e5TkwsW5',
 };
+/* === END: DEFAULT STORE CONFIGURATION === */
 
+/* === START: DEFAULT CATEGORIES === */
 export const DEFAULT_CATEGORIES: ServiceCategory[] = [
   {
     id: 'cat-bridal',
@@ -63,7 +72,9 @@ export const DEFAULT_CATEGORIES: ServiceCategory[] = [
     sortOrder: 6,
   },
 ];
+/* === END: DEFAULT CATEGORIES === */
 
+/* === START: DEFAULT SERVICES === */
 export const DEFAULT_SERVICES: SalonService[] = [
   {
     id: 'srv-hd-bridal',
@@ -180,7 +191,9 @@ export const DEFAULT_SERVICES: SalonService[] = [
     active: true,
   },
 ];
+/* === END: DEFAULT SERVICES === */
 
+/* === START: STANDARD DAILY TIME SLOTS === */
 export const DAILY_TIME_SLOTS: string[] = [
   '09:30 AM',
   '11:00 AM',
@@ -190,3 +203,4 @@ export const DAILY_TIME_SLOTS: string[] = [
   '05:00 PM',
   '06:30 PM',
 ];
+/* === END: STANDARD DAILY TIME SLOTS === */
