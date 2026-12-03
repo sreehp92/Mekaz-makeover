@@ -1,14 +1,14 @@
 /* ============================================================================
    FILE: src/lib/defaultData.ts
-   PROJECT: Mega's Makeover — Luxury Salon and Bridal at Home
-   VERSION: v1.1.0 (Live Supabase Cloud Connected)
+   PROJECT: Mekaz Makeover — Luxury Salon and Bridal at Home
+   VERSION: v1.2.0
    ============================================================================ */
 
 import { ServiceCategory, SalonService, StoreConfig } from '@/types/salon';
 
 /* === START: DEFAULT STORE CONFIGURATION === */
 export const DEFAULT_STORE_CONFIG: StoreConfig = {
-  brandName: "Mega's Makeover",
+  brandName: 'Mekaz Makeover',
   tagline: 'Luxury Salon and Bridal at Home',
   heroOfferTag: 'LIMITED TIME OFFER',
   heroOfferTitle: 'Bridal & Glow 20% OFF',
@@ -21,7 +21,7 @@ export const DEFAULT_STORE_CONFIG: StoreConfig = {
     '100% Hygienic Single-Use Luxury Kits',
     'International MAC, Huda & Korean Formulations',
   ],
-  adminPasswordHash: 'mega2026',
+  adminPasswordHash: 'mekaz2026',
   googleCalendarId: '',
   googleApiKey: '',
   appsScriptWebhookUrl: '',
