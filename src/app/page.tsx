@@ -1,12 +1,12 @@
 /* ============================================================================
    FILE: src/app/page.tsx
    PROJECT: Mega's Makeover — Luxury Salon and Bridal at Home
-   VERSION: v1.0.0
+   VERSION: v1.1.0 (Cross-Device Supabase Real-Time Sync & Auto-Ring)
    ============================================================================ */
 
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Calendar,
   Check,
@@ -36,7 +36,11 @@ import {
   DEFAULT_SERVICES,
   DEFAULT_STORE_CONFIG,
 } from '@/lib/defaultData';
-import { pushBookingToCloudAndCalendar, saveStoreConfigToSupabase } from '@/lib/supabase';
+import {
+  getSupabaseClient,
+  pushBookingToCloudAndCalendar,
+  saveStoreConfigToSupabase,
+} from '@/lib/supabase';
 import LocationPinMap from '@/components/LocationPinMap';
 import AdminDashboard from '@/components/AdminDashboard';
 
@@ -73,25 +77,144 @@ export default function MegasMakeoverPage() {
   // Hidden Admin View (#admin) & Ring Alert State
   const [isAdminRoute, setIsAdminRoute] = useState(false);
   const [ringAlertActive, setRingAlertActive] = useState(false);
+  const knownBookingIdsRef = useRef<Set<string>>(new Set());
   /* === END: CORE APPLICATION STATE === */
 
-  /* === START: LOCALSTORAGE PERSISTENCE & #ADMIN HASH LISTENER === */
+  /* === START: AUDIO RING CHIME FOR NEW PENDING BOOKING === */
+  const playStudioRingChime = useCallback(() => {
+    try {
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      const ctx = new AudioCtx();
+      [880, 1108.73, 1318.51].forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.22, ctx.currentTime + idx * 0.18);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.18 + 0.55);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + idx * 0.18);
+        osc.stop(ctx.currentTime + idx * 0.18 + 0.6);
+      });
+    } catch {}
+  }, []);
+  /* === END: AUDIO RING CHIME FOR NEW PENDING BOOKING === */
+
+  /* === START: REAL-TIME SUPABASE CLOUD FETCH & SYNC === */
+  const syncFromSupabase = useCallback(
+    async (activeCfg: StoreConfig, triggerRingOnNew: boolean) => {
+      const sb = getSupabaseClient(activeCfg.supabaseUrl, activeCfg.supabaseAnonKey);
+      if (!sb) return;
+
+      // 1. Fetch shared store settings/services
+      const { data: stateRow } = await sb
+        .from('megas_store_state')
+        .select('*')
+        .eq('id', 'main')
+        .maybeSingle();
+
+      if (stateRow) {
+        if (stateRow.config) {
+          setConfig((prev) => ({
+            ...prev,
+            ...stateRow.config,
+            supabaseUrl: activeCfg.supabaseUrl,
+            supabaseAnonKey: activeCfg.supabaseAnonKey,
+          }));
+        }
+        if (Array.isArray(stateRow.categories) && stateRow.categories.length > 0) {
+          setCategories(stateRow.categories);
+        }
+        if (Array.isArray(stateRow.services) && stateRow.services.length > 0) {
+          setServices(stateRow.services);
+        }
+      }
+
+      // 2. Fetch all bookings across devices
+      const { data: rows } = await sb
+        .from('megas_bookings')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (Array.isArray(rows)) {
+        const mapped: BookingRecord[] = rows.map((r: any) => ({
+          id: r.id,
+          createdAt: r.created_at,
+          customerName: r.customer_name,
+          phone: r.phone,
+          address: r.address,
+          locationPin: r.location_pin,
+          date: r.date,
+          timeSlot: r.time_slot,
+          items: r.items || [],
+          subtotal: Number(r.subtotal),
+          discount: Number(r.discount),
+          totalAmount: Number(r.total_amount),
+          couponApplied: r.coupon_applied || undefined,
+          status: r.status as BookingStatus,
+          calendarSynced: Boolean(r.calendar_synced),
+        }));
+
+        // Check if any brand-new Pending booking arrived
+        if (triggerRingOnNew && knownBookingIdsRef.current.size > 0) {
+          const hasBrandNewPending = mapped.some(
+            (b) => b.status === 'Pending' && !knownBookingIdsRef.current.has(b.id)
+          );
+          if (hasBrandNewPending) {
+            setRingAlertActive(true);
+            playStudioRingChime();
+          }
+        }
+
+        mapped.forEach((b) => knownBookingIdsRef.current.add(b.id));
+        setBookings(mapped);
+        localStorage.setItem('megas_books_v1', JSON.stringify(mapped));
+      }
+    },
+    [playStudioRingChime]
+  );
+
   useEffect(() => {
     const savedCfg = localStorage.getItem('megas_cfg_v1');
+    const initialCfg: StoreConfig = savedCfg
+      ? {
+          ...DEFAULT_STORE_CONFIG,
+          ...JSON.parse(savedCfg),
+          supabaseUrl: DEFAULT_STORE_CONFIG.supabaseUrl,
+          supabaseAnonKey: DEFAULT_STORE_CONFIG.supabaseAnonKey,
+        }
+      : DEFAULT_STORE_CONFIG;
+
+    setConfig(initialCfg);
+
     const savedCats = localStorage.getItem('megas_cats_v1');
     const savedSrvs = localStorage.getItem('megas_srvs_v1');
     const savedBooks = localStorage.getItem('megas_books_v1');
 
-    if (savedCfg) setConfig(JSON.parse(savedCfg));
     if (savedCats) setCategories(JSON.parse(savedCats));
     if (savedSrvs) setServices(JSON.parse(savedSrvs));
-    if (savedBooks) setBookings(JSON.parse(savedBooks));
+    if (savedBooks) {
+      const parsed: BookingRecord[] = JSON.parse(savedBooks);
+      setBookings(parsed);
+      parsed.forEach((b) => knownBookingIdsRef.current.add(b.id));
+    }
+
+    syncFromSupabase(initialCfg, false);
+
+    const interval = setInterval(() => {
+      syncFromSupabase(initialCfg, true);
+    }, 8000);
 
     const checkHash = () => setIsAdminRoute(window.location.hash === '#admin');
     checkHash();
     window.addEventListener('hashchange', checkHash);
-    return () => window.removeEventListener('hashchange', checkHash);
-  }, []);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('hashchange', checkHash);
+    };
+  }, [syncFromSupabase]);
 
   const persistConfig = (next: StoreConfig) => {
     setConfig(next);
@@ -110,28 +233,7 @@ export default function MegasMakeoverPage() {
     localStorage.setItem('megas_srvs_v1', JSON.stringify(next));
     saveStoreConfigToSupabase(config, categories, next);
   };
-  /* === END: LOCALSTORAGE PERSISTENCE & #ADMIN HASH LISTENER === */
-
-  /* === START: AUDIO RING CHIME FOR NEW PENDING BOOKING === */
-  const playStudioRingChime = () => {
-    try {
-      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-      const ctx = new AudioCtx();
-      [880, 1108.73, 1318.51].forEach((freq, idx) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.value = freq;
-        gain.gain.setValueAtTime(0.18, ctx.currentTime + idx * 0.18);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.18 + 0.5);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(ctx.currentTime + idx * 0.18);
-        osc.stop(ctx.currentTime + idx * 0.18 + 0.55);
-      });
-    } catch {}
-  };
-  /* === END: AUDIO RING CHIME FOR NEW PENDING BOOKING === */
+  /* === END: REAL-TIME SUPABASE CLOUD FETCH & SYNC === */
 
   /* === START: CART & PRICING CALCULATIONS === */
   const getQty = (serviceId: string) => cart.find((c) => c.service.id === serviceId)?.qty || 0;
@@ -219,13 +321,11 @@ export default function MegasMakeoverPage() {
 
     const syncRes = await pushBookingToCloudAndCalendar(newBooking, config);
     newBooking.calendarSynced = syncRes.calendarSaved;
+    knownBookingIdsRef.current.add(newBooking.id);
 
     const updatedBookings = [newBooking, ...bookings];
     setBookings(updatedBookings);
     localStorage.setItem('megas_books_v1', JSON.stringify(updatedBookings));
-
-    setRingAlertActive(true);
-    playStudioRingChime();
 
     setSubmitting(false);
     setBookingSuccessId(newBooking.id);
@@ -246,10 +346,14 @@ export default function MegasMakeoverPage() {
         onUpdateConfig={persistConfig}
         onUpdateCategories={persistCategories}
         onUpdateServices={persistServices}
-        onUpdateBookingStatus={(id: string, status: BookingStatus) => {
+        onUpdateBookingStatus={async (id: string, status: BookingStatus) => {
           const next = bookings.map((b) => (b.id === id ? { ...b, status } : b));
           setBookings(next);
           localStorage.setItem('megas_books_v1', JSON.stringify(next));
+          const sb = getSupabaseClient(config.supabaseUrl, config.supabaseAnonKey);
+          if (sb) {
+            await sb.from('megas_bookings').update({ status }).eq('id', id);
+          }
         }}
         onCloseAdmin={() => {
           window.location.hash = '';
@@ -661,7 +765,7 @@ export default function MegasMakeoverPage() {
                 {/* Exact Doorstep Location Pinning Map */}
                 <LocationPinMap value={locationPin} onChange={setLocationPin} />
 
-                {/* Clean Promo Input (No Coupon Hint Exposed) */}
+                {/* Clean Promo Input */}
                 <div className="flex gap-2">
                   <input
                     type="text"
