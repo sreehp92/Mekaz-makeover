@@ -1,7 +1,7 @@
 /* ============================================================================
    FILE: src/app/layout.tsx
-   PROJECT: Mega's Makeover — Luxury Salon and Bridal at Home
-   VERSION: v1.0.0
+   PROJECT: Mekaz Makeover — Luxury Salon and Bridal at Home
+   VERSION: v1.2.0
    ============================================================================ */
 
 import type { Metadata } from 'next';
@@ -9,7 +9,7 @@ import './globals.css';
 
 /* === START: SEO METADATA === */
 export const metadata: Metadata = {
-  title: "Mega's Makeover — Luxury Salon and Bridal at Home",
+  title: 'Mekaz Makeover — Luxury Salon and Bridal at Home',
   description:
     'Doorstep bridal makeup, Korean glass facials, Rica waxing & luxury spa rituals at home.',
 };
