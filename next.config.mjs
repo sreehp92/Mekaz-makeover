@@ -1,7 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: 'export',
-  basePath: '/megas-makeover',
+  basePath: '/Mekaz-makeover',
+  assetPrefix: '/Mekaz-makeover/',
   images: {
     unoptimized: true,
   },
