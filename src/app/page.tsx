@@ -1,7 +1,7 @@
 /* ============================================================================
    FILE: src/app/page.tsx
-   PROJECT: Mega's Makeover — Luxury Salon and Bridal at Home
-   VERSION: v1.1.0 (Cross-Device Supabase Real-Time Sync & Auto-Ring)
+   PROJECT: Mekaz Makeover — Luxury Salon and Bridal at Home
+   VERSION: v1.2.0
    ============================================================================ */
 
 'use client';
@@ -44,7 +44,7 @@ import {
 import LocationPinMap from '@/components/LocationPinMap';
 import AdminDashboard from '@/components/AdminDashboard';
 
-export default function MegasMakeoverPage() {
+export default function MekazMakeoverPage() {
   /* === START: CORE APPLICATION STATE === */
   const [config, setConfig] = useState<StoreConfig>(DEFAULT_STORE_CONFIG);
   const [categories, setCategories] = useState<ServiceCategory[]>(DEFAULT_CATEGORIES);
@@ -107,7 +107,6 @@ export default function MegasMakeoverPage() {
       const sb = getSupabaseClient(activeCfg.supabaseUrl, activeCfg.supabaseAnonKey);
       if (!sb) return;
 
-      // 1. Fetch shared store settings/services
       const { data: stateRow } = await sb
         .from('megas_store_state')
         .select('*')
@@ -119,6 +118,7 @@ export default function MegasMakeoverPage() {
           setConfig((prev) => ({
             ...prev,
             ...stateRow.config,
+            brandName: 'Mekaz Makeover',
             supabaseUrl: activeCfg.supabaseUrl,
             supabaseAnonKey: activeCfg.supabaseAnonKey,
           }));
@@ -131,7 +131,6 @@ export default function MegasMakeoverPage() {
         }
       }
 
-      // 2. Fetch all bookings across devices
       const { data: rows } = await sb
         .from('megas_bookings')
         .select('*')
@@ -156,7 +155,6 @@ export default function MegasMakeoverPage() {
           calendarSynced: Boolean(r.calendar_synced),
         }));
 
-        // Check if any brand-new Pending booking arrived
         if (triggerRingOnNew && knownBookingIdsRef.current.size > 0) {
           const hasBrandNewPending = mapped.some(
             (b) => b.status === 'Pending' && !knownBookingIdsRef.current.has(b.id)
@@ -169,18 +167,22 @@ export default function MegasMakeoverPage() {
 
         mapped.forEach((b) => knownBookingIdsRef.current.add(b.id));
         setBookings(mapped);
-        localStorage.setItem('megas_books_v1', JSON.stringify(mapped));
+        localStorage.setItem('mekaz_books_v1', JSON.stringify(mapped));
       }
     },
     [playStudioRingChime]
   );
 
   useEffect(() => {
-    const savedCfg = localStorage.getItem('megas_cfg_v1');
+    // Clear legacy cache so Mekaz Makeover brand & Supabase keys load cleanly
+    localStorage.removeItem('megas_cfg_v1');
+
+    const savedCfg = localStorage.getItem('mekaz_cfg_v1');
     const initialCfg: StoreConfig = savedCfg
       ? {
           ...DEFAULT_STORE_CONFIG,
           ...JSON.parse(savedCfg),
+          brandName: 'Mekaz Makeover',
           supabaseUrl: DEFAULT_STORE_CONFIG.supabaseUrl,
           supabaseAnonKey: DEFAULT_STORE_CONFIG.supabaseAnonKey,
         }
@@ -188,9 +190,9 @@ export default function MegasMakeoverPage() {
 
     setConfig(initialCfg);
 
-    const savedCats = localStorage.getItem('megas_cats_v1');
-    const savedSrvs = localStorage.getItem('megas_srvs_v1');
-    const savedBooks = localStorage.getItem('megas_books_v1');
+    const savedCats = localStorage.getItem('mekaz_cats_v1');
+    const savedSrvs = localStorage.getItem('mekaz_srvs_v1');
+    const savedBooks = localStorage.getItem('mekaz_books_v1');
 
     if (savedCats) setCategories(JSON.parse(savedCats));
     if (savedSrvs) setServices(JSON.parse(savedSrvs));
@@ -204,7 +206,7 @@ export default function MegasMakeoverPage() {
 
     const interval = setInterval(() => {
       syncFromSupabase(initialCfg, true);
-    }, 8000);
+    }, 6000);
 
     const checkHash = () => setIsAdminRoute(window.location.hash === '#admin');
     checkHash();
@@ -218,19 +220,19 @@ export default function MegasMakeoverPage() {
 
   const persistConfig = (next: StoreConfig) => {
     setConfig(next);
-    localStorage.setItem('megas_cfg_v1', JSON.stringify(next));
+    localStorage.setItem('mekaz_cfg_v1', JSON.stringify(next));
     saveStoreConfigToSupabase(next, categories, services);
   };
 
   const persistCategories = (next: ServiceCategory[]) => {
     setCategories(next);
-    localStorage.setItem('megas_cats_v1', JSON.stringify(next));
+    localStorage.setItem('mekaz_cats_v1', JSON.stringify(next));
     saveStoreConfigToSupabase(config, next, services);
   };
 
   const persistServices = (next: SalonService[]) => {
     setServices(next);
-    localStorage.setItem('megas_srvs_v1', JSON.stringify(next));
+    localStorage.setItem('mekaz_srvs_v1', JSON.stringify(next));
     saveStoreConfigToSupabase(config, categories, next);
   };
   /* === END: REAL-TIME SUPABASE CLOUD FETCH & SYNC === */
@@ -296,7 +298,7 @@ export default function MegasMakeoverPage() {
     setSubmitting(true);
 
     const newBooking: BookingRecord = {
-      id: `MM-${Math.floor(100000 + Math.random() * 900000)}`,
+      id: `MK-${Math.floor(100000 + Math.random() * 900000)}`,
       createdAt: new Date().toISOString(),
       customerName,
       phone,
@@ -325,7 +327,7 @@ export default function MegasMakeoverPage() {
 
     const updatedBookings = [newBooking, ...bookings];
     setBookings(updatedBookings);
-    localStorage.setItem('megas_books_v1', JSON.stringify(updatedBookings));
+    localStorage.setItem('mekaz_books_v1', JSON.stringify(updatedBookings));
 
     setSubmitting(false);
     setBookingSuccessId(newBooking.id);
@@ -349,7 +351,7 @@ export default function MegasMakeoverPage() {
         onUpdateBookingStatus={async (id: string, status: BookingStatus) => {
           const next = bookings.map((b) => (b.id === id ? { ...b, status } : b));
           setBookings(next);
-          localStorage.setItem('megas_books_v1', JSON.stringify(next));
+          localStorage.setItem('mekaz_books_v1', JSON.stringify(next));
           const sb = getSupabaseClient(config.supabaseUrl, config.supabaseAnonKey);
           if (sb) {
             await sb.from('megas_bookings').update({ status }).eq('id', id);
@@ -654,160 +656,4 @@ export default function MegasMakeoverPage() {
                 <div className="w-16 h-16 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
                   <CheckCircle2 className="w-9 h-9" />
                 </div>
-                <h4 className="text-2xl font-bold text-espresso">Your Booking Request Has Been Sent!</h4>
-                <p className="text-xs text-stone-600 max-w-md mx-auto leading-relaxed">
-                  Reference ID <strong>#{bookingSuccessId}</strong> for <strong>{selectedDate}</strong> at{' '}
-                  <strong>{selectedSlot}</strong> has been received by {config.brandName}. Our bridal
-                  & salon team will review and confirm your doorstep slot shortly.
-                </p>
-                <button
-                  onClick={() => setBookingModalOpen(false)}
-                  className="px-6 py-3 rounded-2xl bg-burgundy text-white text-xs font-bold"
-                >
-                  Done
-                </button>
-              </div>
-            ) : (
-              <form onSubmit={handleConfirmBooking} className="p-6 space-y-5 max-h-[82vh] overflow-y-auto">
-                {/* Date Picker */}
-                <div>
-                  <label className="text-xs font-bold block mb-2 flex items-center gap-1.5">
-                    <Calendar className="w-3.5 h-3.5 text-burgundy" /> 1. Select Preferred Date
-                  </label>
-                  <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
-                    {upcomingDates.map((d) => (
-                      <button
-                        type="button"
-                        key={d.iso}
-                        onClick={() => setSelectedDate(d.iso)}
-                        className={`min-w-[74px] py-2.5 px-3 rounded-2xl border text-center transition ${
-                          selectedDate === d.iso
-                            ? 'bg-burgundy text-white border-burgundy font-bold'
-                            : 'bg-blush/50 border-champagne text-espresso'
-                        }`}
-                      >
-                        <div className="text-[10px] opacity-80">{d.dayName}</div>
-                        <div className="text-xs font-bold">{d.dateLabel}</div>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Time Slot Picker */}
-                <div>
-                  <label className="text-xs font-bold block mb-2">2. Select Available Time Slot</label>
-                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
-                    {DAILY_TIME_SLOTS.map((slot) => {
-                      const isBusy = bookedSlotsForSelectedDate.has(slot);
-                      const isChosen = selectedSlot === slot && !isBusy;
-                      return (
-                        <button
-                          type="button"
-                          key={slot}
-                          disabled={isBusy}
-                          onClick={() => setSelectedSlot(slot)}
-                          className={`py-2.5 px-2 rounded-xl border text-center transition ${
-                            isBusy
-                              ? 'bg-stone-100 border-stone-200 text-stone-400 cursor-not-allowed'
-                              : isChosen
-                              ? 'bg-burgundy text-white border-burgundy font-bold'
-                              : 'bg-white border-champagne hover:border-burgundy text-espresso'
-                          }`}
-                        >
-                          <div className="text-xs font-bold">{slot}</div>
-                          <div className="text-[10px]">{isBusy ? 'Booked' : 'Available'}</div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Client Details */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-xs font-bold block mb-1">Full Name *</label>
-                    <input
-                      type="text"
-                      required
-                      value={customerName}
-                      onChange={(e) => setCustomerName(e.target.value)}
-                      placeholder="Your full name"
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-champagne text-xs"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs font-bold block mb-1">WhatsApp Mobile Number *</label>
-                    <input
-                      type="tel"
-                      required
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      placeholder="10-digit mobile number"
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-champagne text-xs"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="text-xs font-bold block mb-1">
-                    Complete Home / Bridal Venue Address *
-                  </label>
-                  <textarea
-                    required
-                    rows={2}
-                    value={address}
-                    onChange={(e) => setAddress(e.target.value)}
-                    placeholder="Door No, Villa/Apartment, Street, Area, Landmark"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-champagne text-xs"
-                  />
-                </div>
-
-                {/* Exact Doorstep Location Pinning Map */}
-                <LocationPinMap value={locationPin} onChange={setLocationPin} />
-
-                {/* Clean Promo Input */}
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={couponInput}
-                    onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
-                    placeholder="Enter promo code"
-                    className="flex-1 px-3.5 py-2.5 rounded-xl border border-champagne text-xs"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (couponInput.trim() === config.promoCode) {
-                        setAppliedCoupon(config.promoCode);
-                      }
-                    }}
-                    className="px-4 py-2.5 rounded-xl bg-espresso text-white text-xs font-bold"
-                  >
-                    Apply
-                  </button>
-                </div>
-
-                <div className="border-t border-champagne pt-3 flex items-center justify-between font-bold text-sm">
-                  <span>Total Payable ({totalCartItems} services)</span>
-                  <span>₹{totalPayable}</span>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="w-full py-3.5 rounded-2xl bg-burgundy hover:bg-burgundy-dark text-white font-bold text-xs shadow-lg transition"
-                >
-                  {submitting
-                    ? 'Sending Booking Request...'
-                    : `Submit Booking Request (${selectedDate} • ${selectedSlot})`}
-                </button>
-              </form>
-            )}
-          </div>
-        </div>
-      )}
-      {/* === END: DOORSTEP SLOT & GPS BOOKING MODAL === */}
-    </div>
-  );
-  /* === END: RENDER CUSTOMER LUXURY STOREFRONT === */
-}
+                <h4 className="text-2xl font-bold text-espresso">Your Booking Request
